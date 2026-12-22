@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="sk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zipko na časti</title>
+<meta name="description" content="Zmenší fotky a rozdelí ZIP na viac zipiek do 20 MB. Všetko priamo v telefóne.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--denim:light-dark(#2d62a8,#1e4478);--deep:light-dark(#1d4579,#132f55);--bg:light-dark(#fff,#0f1c2e);--ink:light-dark(#13233a,#eaf1fa);--mute:light-dark(#52637a,#a9bbd1);--line:light-dark(#d3dce8,#2b405c);--brass:#e9bd62;--red:light-dark(#b3261e,#ff9d94)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+header,main{padding:28px max(5vw,16px)}
+header{background:var(--denim);color:#fff}
+.in{max-width:820px;margin:auto}
+h1{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:0 0 10px;font-weight:700}
+h2{font-size:22px;margin:0 0 12px}
+p{margin:0 0 12px}
+#drop{display:block;position:relative;margin-top:22px;background:var(--deep);border:2px dashed #a9c6ec;border-radius:18px;padding:24px 18px 26px;text-align:center;cursor:pointer}
+#drop.over{background:#3f79c6}
+#drop:focus-within{outline:3px solid #fff;outline-offset:3px}
+#drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#drop.busy{cursor:default;border-style:solid}#drop.busy input{display:none}
+#zip{display:block;width:100%;height:84px;margin-bottom:14px}
+#big{display:block;font-size:22px;font-weight:700}
+#sub{display:block;color:#d8e6f8;overflow-wrap:anywhere}
+.pick{display:inline-block;margin-top:14px;background:var(--brass);color:#22180a;font-weight:700;border-radius:12px;padding:13px 26px}
+.busy .pick{display:none}
+fieldset{border:0;padding:0;margin:0 0 18px}legend{font-weight:700;padding:0;margin-bottom:8px}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.opts label{position:relative;border:2px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;min-height:44px}
+.opts small{display:block;font-size:14px;color:var(--mute)}
+.opts input{position:absolute;opacity:0}
+.opts label:has(:checked){border-color:var(--denim);background:light-dark(#e8f0fb,#1c3557)}
+.opts label:has(:focus-visible){outline:3px solid var(--brass)}
+@media(max-width:560px){.opts{grid-template-columns:minmax(0,1fr)}}
+.lim{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+.lim input{width:84px;height:44px;font:inherit;font-weight:700;text-align:center;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+button{font:inherit;font-weight:700;min-height:44px;padding:9px 18px;border-radius:12px;border:2px solid var(--denim);background:none;color:var(--ink);cursor:pointer}
+button.main{background:var(--brass);border-color:var(--brass);color:#22180a}
+button:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+button:disabled{opacity:.6;cursor:default}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+#sum{font-size:18px}
+ol{list-style:none;margin:0 0 20px;padding:0}
+ol li{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+ol div{flex:1}ol b{overflow-wrap:anywhere}ol span{display:block;color:var(--mute);font-size:14px}
+#warn{border:2px solid var(--red);border-radius:12px;padding:12px 16px;margin-bottom:18px}
+#warn b{color:var(--red)}#warn ul{margin:4px 0 10px;padding-left:20px;overflow-wrap:anywhere}
+#msg{color:var(--red);font-weight:500}
+.note{color:var(--mute);font-size:15px;max-width:64ch}
+</style></head><body>
+<header><div class="in">
+<h1>Zipko na časti</h1>
+<p>Nahraj ZIP alebo fotky. Fotky zmenším a vrátim ti samostatné zipká, každé pod tvojím limitom.</p>
+<label id="drop"><svg id="zip" aria-hidden="true"></svg>
+<span id="big" role="status">Vyber súbor z telefónu</span><span id="sub">ZIP, fotky aj iné súbory, môžeš označiť viac naraz</span>
+<span class="pick">Vybrať súbor</span><input id="file" type="file" multiple aria-label="Vybrať súbor"></label>
+</div></header>
+<main><div class="in">
+<p id="msg" role="alert" hidden></p>
+<section id="out" hidden><h2 id="outh">Hotové zipká</h2><p id="sum"></p>
+<div id="warn" hidden></div>
+<div class="acts"><button class="main" id="all" hidden>Stiahnuť všetky</button><button id="again" hidden>Spracovať znova</button></div>
+<ol id="list"></ol></section>
+<button id="stop" hidden style="margin-bottom:20px">Zastaviť</button>
+<fieldset id="set"><legend>Ako veľmi zmenšiť fotky</legend><div class="opts">
+<label><input type="radio" name="q" id="q-s" value="s"><b>Najmenšie</b><small>Bežné fotky, veľký text</small></label>
+<label><input type="radio" name="q" id="q-m" value="m" checked><b>Čitateľné</b><small>Aj doklady a papiere</small></label>
+<label><input type="radio" name="q" id="q-l" value="l"><b>Viac detailov</b><small>Drobné písmo</small></label>
+</div></fieldset>
+<div class="lim"><label for="lim">Jedno zipko má najviac</label><input id="lim" type="number" inputmode="numeric" min="2" max="500" value="20"> MB</div>
+<p class="note">Súbory sa nikam neposielajú, všetko sa spracuje priamo v telefóne. Počas práce nechaj stránku otvorenú a displej zapnutý.</p>
+</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.60/dist/zip.min.js"></script>
+<script>{
+const $=i=>document.getElementById(i),MB=1e6;
+const Q={s:[1200,.5],m:[1600,.62],l:[2200,.75]};
+let files=[],parts=[],job=0,prog=0;
+if(window.zip)zip.configure({useWebWorkers:false});
+
+// zipper picture: closes from the left as work progresses
+const draw=()=>{const s=$('zip'),w=s.clientWidth||300,x=26+(w-52)*prog;let h='';
+ for(let i=8;i<w-4;i+=13){const g=i<x?0:Math.min(20,(i-x)*.22);
+  h+=`<rect x="${i}" y="${33-g}" width="7" height="13" rx="2" fill="#e9bd62"/><rect x="${i+6}" y="${39+g}" width="7" height="13" rx="2" fill="#c99a3e"/>`}
+ h+=`<path d="M${x-17} 28h26l10 9v11l-10 9h-26z" fill="#f6d68d"/><path d="M${x-17} 43h36v5l-10 9h-26z" fill="#d3a447"/><rect x="${x-13}" y="39" width="17" height="42" rx="8" fill="#fbe6b4"/><rect x="${x-8.5}" y="62" width="8" height="12" rx="4" fill="#1d4579"/>`;
+ s.innerHTML=h};
+const ro=new ResizeObserver(draw);ro.observe($('zip'));
+
+try{const s=JSON.parse(localStorage.zipko||'{}');if(Q[s.q])$('q-'+s.q).checked=true;if(s.lim>=2&&s.lim<=500)$('lim').value=s.lim}catch{}
+const conf=()=>({q:document.querySelector('[name=q]:checked').value,lim:Math.min(500,Math.max(2,+$('lim').value||20))});
+for(const e of document.querySelectorAll('[name=q],#lim'))e.addEventListener('change',()=>{const c=conf();$('lim').value=c.lim;try{localStorage.zipko=JSON.stringify(c)}catch{}$('again').hidden=!files.length});
+
+const fmt=n=>(n/MB).toLocaleString('sk',{maximumFractionDigits:n<10*MB?1:0,minimumFractionDigits:0})+' MB';
+const plural=(n,a,b,c)=>n+' '+(n===1?a:n>1&&n<5?b:c);
+const err=t=>{$('msg').textContent=t;$('msg').hidden=!t};
+const ext=n=>(n.match(/\.([^./]+)$/)||[])[1]?.toLowerCase()||'';
+const isPic=n=>/^(jpe?g|jfif|png|webp|heic|heif|bmp|avif)$/.test(ext(n));
+
+// Walks EXIF so date and place survive; orientation is reset because pixels are already turned
+function tiff(u8){try{
+ const v=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),le=v.getUint16(0)===0x4949;if(v.getUint16(2,le)!==42)return null;
+ const size=[0,1,1,2,4,8,1,1,2,4,8,4,8];let end=8;const ori=[];
+ const ifd=o=>{const n=v.getUint16(o,le);end=Math.max(end,o+2+n*12+4);
+  for(let i=0;i<n;i++){const e=o+2+i*12,tag=v.getUint16(e,le),b=(size[v.getUint16(e+2,le)]||1)*v.getUint32(e+4,le);
+   if(b>4)end=Math.max(end,v.getUint32(e+8,le)+b);if(tag===0x112)ori.push(e+8);
+   if(tag===0x8769||tag===0x8825)ifd(v.getUint32(e+8,le))}return o+2+n*12};
+ const next=ifd(v.getUint32(4,le));if(end>65000||end>u8.length)return null;
+ const r=u8.slice(0,end),w=new DataView(r.buffer);for(const o of ori)w.setUint16(o,1,le);w.setUint32(next,0,le);return r}catch{return null}}
+async function exif(blob){const a=new Uint8Array(await blob.slice(0,1<<20).arrayBuffer());
+ for(let i=0;i<a.length-14;i++)if(a[i]===69&&a[i+1]===120&&a[i+2]===105&&a[i+3]===102&&!a[i+4]&&!a[i+5]&&(a[i+6]===73&&a[i+7]===73||a[i+6]===77&&a[i+7]===77)){const t=tiff(a.subarray(i+6));if(t)return t}
+ return null}
+function withExif(jpg,t){if(!t)return jpg;const l=t.length+8;return new Blob([new Uint8Array([255,216,255,225,l>>8,l&255,69,120,105,102,0,0]),t,jpg.slice(2)],{type:'image/jpeg'})}
+
+let heicLib;
+const loadHeic=()=>heicLib||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/iife/heic-to.js';s.onload=ok;s.onerror=()=>{heicLib=null;no(Error('heic'))};document.head.append(s)});
+async function image(blob){const u=URL.createObjectURL(blob),i=new Image();i.src=u;try{await i.decode();return i}finally{setTimeout(()=>URL.revokeObjectURL(u),30000)}}
+async function shrink(name,blob,[short,q]){
+ const heic=/^hei[cf]$/.test(ext(name));let img;
+ try{img=await image(new Blob([blob],{type:heic?'image/heic':''}))}
+ catch(e){if(!heic)throw e;await loadHeic();img=await image(await HeicTo({blob,type:'image/jpeg',quality:.92}))}
+ const W=img.naturalWidth,H=img.naturalHeight,k=Math.min(1,short/Math.min(W,H),Math.sqrt(16e6/(W*H)));
+ const cw=Math.max(1,Math.round(W*k)),ch=Math.max(1,Math.round(H*k));let c,x;
+ try{c=new OffscreenCanvas(cw,ch);x=c.getContext('2d')}catch{}
+ if(!x){c=document.createElement('canvas');c.width=cw;c.height=ch;x=c.getContext('2d')}
+ if(!x)throw Error('canvas');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(img,0,0,c.width,c.height);
+ const j=c.convertToBlob?await c.convertToBlob({type:'image/jpeg',quality:q}):await new Promise(r=>c.toBlob(r,'image/jpeg',q));c.width=c.height=0;if(!j)throw Error('jpeg');
+ const r=withExif(j,await exif(blob));
+ return r.size<blob.size?{name:/\.jpe?g$/i.test(name)?name:name.replace(/\.[^.]+$/,'.jpg'),blob:r}:{name,blob}}
+
+async function packed(blob){ // real size after ZIP compression
+ if(!window.CompressionStream)return blob.size;let n=0;const r=blob.stream().pipeThrough(new CompressionStream('deflate-raw')).getReader();
+ for(;;){const{done,value}=await r.read();if(done)return Math.min(blob.size,n*1.03+500);n+=value.length}}
+
+async function run(){
+ const me=++job,{q,lim}=conf(),max=lim*MB-60000,alive=()=>{if(me!==job)throw Error('stop')};
+ parts=[];$('list').textContent='';$('warn').hidden=true;$('out').hidden=true;$('all').hidden=$('again').hidden=true;$('stop').hidden=false;$('set').disabled=$('lim').disabled=true;$('drop').classList.add('busy');err('');
+ const src=files,total=src.reduce((a,f)=>a+f.size,0)||1,base=(src[0].name.replace(/\.[^.]+$/,'')||'subory').slice(0,60);
+ let done=0,pics=0,others=0,outSize=0,cur=null;const bad=[],same=[],split=[],used=new Set();
+ const status=n=>{prog=Math.min(1,done/total);draw();$('big').textContent='Pracujem, '+Math.round(prog*100)+' %';$('sub').textContent=n};
+ let lock;try{lock=await navigator.wakeLock?.request('screen')}catch{}
+ const flush=async()=>{if(!cur)return;const c=cur;cur=null;const b=await c.w.close();alive();
+  if(b.size>lim*MB)throw Error('limit');
+  outSize+=b.size;parts.push({blob:b,name:`${base}_cast-${String(parts.length+1).padStart(2,'0')}.zip`,n:c.n});row(parts.length-1);$('out').hidden=false;$('outh').textContent='Hotové zipká';$('sum').textContent=plural(parts.length,'zipko je hotové','zipká sú hotové','zipiek je hotových')+', pokračujem.'};
+ const uniq=n=>{let r=n,i=2;while(used.has(r.toLowerCase())){r=n.replace(/(\.[^./]*)?$/,m=>` (${i})`+m);i++}used.add(r.toLowerCase());return r};
+ const put=async(name,blob,date,level,size)=>{const need=size+400+new TextEncoder().encode(name).length*2;
+  if(cur&&cur.size+need>max)await flush();
+  cur||={w:new zip.ZipWriter(new zip.BlobWriter('application/zip')),size:1000,n:0};
+  await cur.w.add(name,new zip.BlobReader(blob),{level,lastModDate:date});cur.size+=need;cur.n++};
+ const one=async(name,blob,date)=>{
+  if(!(date instanceof Date)||isNaN(date)||date.getFullYear()<1980)date=new Date();
+  let level=6;
+  if(isPic(name)){pics++;level=0;try{({name,blob}=await shrink(name,blob,Q[q]))}catch(e){same.push(name)}}else others++;
+  alive();name=uniq(name);
+  let size=level?await packed(blob):blob.size;
+  if(size+3000+name.length*8<=max)return put(name,blob,date,level,size);
+  split.push(name);const step=max-10000;let i=1; // a single file over the limit: numbered pieces
+  for(let o=0;o<blob.size;o+=step){alive();const p=blob.slice(o,o+step);await put(`${name}.${String(i++).padStart(3,'0')}`,p,date,0,p.size)}};
+ const open=async(file,dir,weight,depth)=>{
+  const r=new zip.ZipReader(new zip.BlobReader(file)),es=(await r.getEntries()).filter(e=>!e.directory&&!/(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$)/i.test(e.filename));
+  const sum=es.reduce((a,e)=>a+e.compressedSize,0)||1,start=done;
+  for(const e of es){alive();const n=dir+e.filename.replace(/\\/g,'/').replace(/^\/+/,'').split('/').filter(x=>x!=='..').join('/');status(n);
+   const was=done,w=e.compressedSize/sum*weight;let b;
+   try{if(e.encrypted)throw Error('heslo');b=await e.getData(new zip.BlobWriter(),{checkSignature:true})}
+   catch(x){bad.push(n+(e.encrypted?' (chránené heslom)':' (poškodené)'));done=was+w;continue}
+   if(ext(n)==='zip'&&depth<3){const mark=[pics,others];try{await open(b,n.slice(0,-4)+'/',w,depth+1)}catch(x){if(x.message==='stop'||pics!==mark[0]||others!==mark[1])throw x;await one(n,b,e.lastModDate)}}
+   else await one(n,b,e.lastModDate);
+   done=was+w}
+  done=start+weight;await r.close()};
+ try{
+  if(!window.zip)throw Error('lib');
+  for(const f of src){alive();status(f.name);
+   if(ext(f.name)==='zip'||/zip/.test(f.type)&&!ext(f.name)){try{await open(f,'',f.size,0)}catch(e){if(/format|central|End of/i.test(e.message)){bad.push(f.name+' (nedá sa otvoriť ako ZIP)');done+=f.size}else throw e}}
+   else{await one(f.name,f,new Date(f.lastModified));done+=f.size}}
+  if(split.length)await put(uniq('AKO SPOJIT SUBORY.txt'),new Blob(['Tieto subory boli vacsie ako limit, preto su rozdelene na kusy .001, .002 ...\r\n\r\n'+split.join('\r\n')+'\r\n\r\n1. Rozbal vsetky zipka do jedneho priecinka.\r\n2. Windows: otvor kus .001 v programe 7-Zip a daj Rozbalit.\r\n   Mac: v Terminali spusti  cat "nazov".* > "nazov"\r\n']),new Date(),6,2000+split.join('').length*3);
+  await flush();alive();prog=1;draw();
+  if(!parts.length&&!bad.length){err('V súbore sa nič nenašlo.')}
+  $('out').hidden=!parts.length&&!bad.length;$('outh').textContent=parts.length?'Hotové zipká':'Nič sa nepodarilo spracovať';
+  $('sum').textContent=parts.length?`Z ${fmt(total)} je ${fmt(outSize)} v ${parts.length===1?'1 zipku':parts.length+' zipkách'}. ${plural(pics,'fotka','fotky','fotiek')}, ${plural(others,'iný súbor','iné súbory','iných súborov')}.`:'';
+  warn(bad,same,split);$('all').hidden=parts.length<2;
+  $('big').textContent=parts.length?'Hotovo':'Skús iný súbor';$('sub').textContent='Stiahni si zipká nižšie alebo vyber ďalší súbor';
+ }catch(e){if(me!==job)return;console.error(e);prog=0;draw();$('big').textContent='Nepodarilo sa dokončiť';$('sub').textContent='Vyber súbor znova';
+  err(e.message==='lib'?'Nenačítala sa časť stránky. Skontroluj internet a obnov stránku.':'Spracovanie zlyhalo, telefónu pravdepodobne došla pamäť. Skús nahrať menej súborov naraz alebo použi počítač.'+(parts.length?' Zipká nižšie nie sú kompletné.':''));
+  $('sum').textContent=parts.length?'Neúplné: chýbajú ďalšie súbory.':''}
+ finally{if(me===job)idle();try{lock?.release()}catch{}}}
+function idle(){$('drop').classList.remove('busy');$('stop').hidden=true;$('set').disabled=$('lim').disabled=false;$('file').value=''}
+function warn(bad,same,split){const w=$('warn');w.textContent='';for(const[t,l]of[['Toto v zipkách chýba, nedalo sa to prečítať:',bad],['Tieto fotky som nevedel zmenšiť, sú priložené v origináli:',same],['Tieto súbory sú samy väčšie ako limit, preto sú na kusy. Návod na spojenie je v poslednom zipku:',split]])if(l.length){const b=document.createElement('b'),u=document.createElement('ul');b.textContent=t;for(const n of l){const i=document.createElement('li');i.textContent=n;u.append(i)}w.append(b,u)}w.hidden=!w.childNodes.length}
+function row(i){const p=parts[i],li=document.createElement('li'),d=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span'),k=document.createElement('button');
+ b.textContent=p.name;s.textContent=`${fmt(p.blob.size)}, ${plural(p.n,'súbor','súbory','súborov')}`;k.textContent='Stiahnuť';p.btn=k;k.onclick=()=>save(p);d.append(b,s);li.append(d,k);$('list').append(li)}
+async function save(p){err('');p.btn.disabled=true;let ok=false;try{
+ {const a=document.createElement('a');a.href=URL.createObjectURL(p.blob);a.download=p.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e5);await new Promise(r=>setTimeout(r,700))}
+ ok=true;p.btn.textContent='Stiahnuté'}
+ catch(e){err('Súbor sa nepodarilo uložiť. Skús to znova alebo otvor stránku v Safari či Chrome.')}
+ p.btn.disabled=false;return ok}
+$('all').onclick=async()=>{$('all').disabled=true;for(const p of parts)if(p.btn.textContent!=='Stiahnuté'&&!await save(p))break;$('all').disabled=false};
+$('again').onclick=run;
+$('stop').onclick=()=>{job++;prog=0;draw();idle();$('big').textContent='Zastavené';$('sub').textContent='Vyber súbor znova';$('again').hidden=false;$('out').hidden=false;$('outh').textContent='Zastavené';$('sum').textContent=parts.length?'Zipká nižšie nie sú kompletné.':''};
+const start=l=>{if(l.length&&!$('drop').classList.contains('busy')){files=[...l];run()}};
+$('file').onchange=e=>start(e.target.files);
+addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('over')});
+addEventListener('dragleave',()=>$('drop').classList.remove('over'));
+addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('over');start(e.dataTransfer.files)});
+addEventListener('beforeunload',e=>{if($('drop').classList.contains('busy'))e.preventDefault()});
+}</script></body></html>
